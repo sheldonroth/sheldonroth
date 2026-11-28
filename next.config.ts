@@ -12,13 +12,27 @@ const nextConfig: NextConfig = {
       'lodash',
     ],
   },
-  // The cinematic intro (/experience). On preview and local builds, a first-time visitor (no `sr_seen` cookie)
-  // who opens "/" gets the intro; when it ends, or they skip it, the cookie is set and "/" is the normal home.
-  // Production serves the normal home unless EXPERIENCE_AT_HOME=1 is set. /experience itself always plays.
+  // The cinematic intro (/experience) opens "/" for first-time visitors. When it ends, or is skipped, the `sr_seen`
+  // session cookie is set and "/" is the normal home page. Search engines and link-preview bots never get the intro:
+  // they always see the normal home page. Set EXPERIENCE_AT_HOME=0 to switch the intro off without a code change.
   async rewrites() {
-    const gate = process.env.VERCEL_ENV !== 'production' || process.env.EXPERIENCE_AT_HOME === '1';
+    const on = process.env.EXPERIENCE_AT_HOME !== '0';
+    // Case-insensitive match written out by hand: the condition is a plain JS RegExp (no (?i) flag).
+    const ci = (w: string) => w.replace(/[a-z]/gi, (c) => `[${c.toLowerCase()}${c.toUpperCase()}]`);
+    const crawler = `.*(${['bot', 'crawl', 'spider', 'slurp', 'facebookexternalhit', 'embedly', 'preview', 'lighthouse', 'pingdom', 'curl', 'wget', 'python', 'go-http', 'monitor'].map(ci).join('|')}).*`;
     return {
-      beforeFiles: gate ? [{ source: '/', missing: [{ type: 'cookie' as const, key: 'sr_seen' }], destination: '/experience' }] : [],
+      beforeFiles: on
+        ? [
+            {
+              source: '/',
+              missing: [
+                { type: 'cookie' as const, key: 'sr_seen' },
+                { type: 'header' as const, key: 'user-agent', value: crawler },
+              ],
+              destination: '/experience',
+            },
+          ]
+        : [],
       afterFiles: [],
       fallback: [],
     };

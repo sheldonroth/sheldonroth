@@ -1,14 +1,15 @@
 import type { Metadata, Viewport } from 'next';
 import CinematicExperience, { type Chapter } from '@/components/experience/CinematicExperience';
 import { fromPrice, formatPrice, getCollection, getImage, getWork } from '@/content/catalog';
+import { JsonLd, personOrganizationGraph } from '@/lib/schema';
 import { focalPoints } from '@/content/focal-points';
 
-// Kept out of search everywhere except production, so previews never compete with the live site.
+// "/" is served this page for first-time visitors (see the rewrite in next.config.ts), so its metadata is the
+// home page's: no page title of its own, and the canonical is "/". Only non-production builds are kept out of search.
 const noindex = process.env.VERCEL_ENV !== 'production';
 
 export const metadata: Metadata = {
-  title: 'The Experience',
-  description: 'A cinematic walk through ten limited-edition landscape photographs by Sheldon Roth.',
+  alternates: { canonical: '/' },
   ...(noindex ? { robots: { index: false, follow: false, googleBot: { index: false, follow: false } } } : {}),
 };
 
@@ -25,7 +26,6 @@ const SLUGS = [
   'the-great-bend',
   'ice-spires',
   'canyon-song',
-  'molten-lake',
 ];
 
 export default function ExperiencePage() {
@@ -49,5 +49,10 @@ export default function ExperiencePage() {
       focal: { x: (f?.x ?? 50) / 100, y: (f?.y ?? 50) / 100 },
     };
   });
-  return <CinematicExperience chapters={chapters} />;
+  return (
+    <>
+      <JsonLd data={personOrganizationGraph()} />
+      <CinematicExperience chapters={chapters} />
+    </>
+  );
 }
